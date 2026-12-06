@@ -16,7 +16,7 @@ A Texas Instruments TI-99/4A on the ColecoVision. It runs TI BASIC and cartridge
 
 ## What it needs
 
-- The TI's ROMs as /BIOS/ti99_4a.zip (MAME's set). The menu asks for it if it's missing. 994aROM.bin and 994aGROM.bin in /BIOS work too.
+- The TI's ROMs as /BIOS/ti99_4a.zip (MAME's set). The menu asks for it if it's missing. If you have 994aROM.bin and 994aGROM.bin instead, keep them together and pick 994aROM.bin when it asks.
 - Cartridges go in /TI99. Press A on a .rpk file, or on any part of a .bin set (GAMEC.bin, GAMEG.bin and so on).
 - Start it from the Plugins page for TI BASIC.
 - Keyboards and pads need a powered USB hub between them and the cart.
