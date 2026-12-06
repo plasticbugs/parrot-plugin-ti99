@@ -1,0 +1,166 @@
+; Parrot Cart test cartridge for the TI-99/4A plugin: two 8K banks, the
+; same code in each (BANK set by the assembler). It prints which bank it
+; reads after switching, the keyboard's key (KSCAN mode 5), joystick 1
+; (mode 1), a frame count, moves a sprite with the joystick and beeps
+; while the fire button or a key is down.
+VDPWD  EQU >8C00
+VDPWA  EQU >8C02
+SOUND  EQU >8400
+WS     EQU >8300
+
+       AORG >6000
+       BYTE >AA,>01,>00,>00
+       DATA >0000
+       DATA PROG
+       DATA >0000
+       DATA >0000
+       DATA >0000,>0000
+PROG   DATA >0000
+       DATA START
+       BYTE 11
+       TEXT 'PARROT TEST'
+       EVEN
+
+START  LIMI 0
+       LWPI WS
+       LI   R0,>8706          ; R7: black on dark red... >06 is dark red border
+       BL   @VREG
+       LI   R0,>8601          ; R6: sprite patterns at >0800 (the characters)
+       BL   @VREG
+       LI   R0,>4000          ; clear the screen
+       BL   @VDPADR
+       LI   R1,>2000
+       LI   R2,768
+CLS    MOVB R1,@VDPWD
+       DEC  R2
+       JNE  CLS
+       LI   R0,>4000+32+2
+       LI   R3,TITLE
+       BL   @PRINT
+       CLR  @>6002            ; bank 1
+       LI   R0,>4000+96+2
+       LI   R3,BANKID
+       BL   @PRINT
+       CLR  @>6000            ; bank 0
+       LI   R0,>4000+128+2
+       LI   R3,BANKID
+       BL   @PRINT
+       LI   R0,>4000+192+2
+       LI   R3,LKEY
+       BL   @PRINT
+       LI   R0,>4000+256+2
+       LI   R3,LJOY
+       BL   @PRINT
+       LI   R0,>4000+320+2
+       LI   R3,LFRM
+       BL   @PRINT
+       LI   R8,>6000          ; sprite Y (high byte)
+       LI   R9,>7800          ; sprite X
+       CLR  R10
+
+LOOP   LIMI 2                 ; the console's interrupt: once a frame
+       LIMI 0
+       INC  R10
+       LI   R1,>0500          ; KSCAN, keyboard (BASIC mode)
+       MOVB R1,@>8374
+       LWPI >83E0
+       BL   @>000E
+       LWPI WS
+       MOVB @>8375,R5         ; the key, >FF none
+       MOV  R5,R1
+       LI   R0,>4000+192+8
+       BL   @HEXB
+       LI   R1,>0100          ; KSCAN, joystick 1
+       MOVB R1,@>8374
+       LWPI >83E0
+       BL   @>000E
+       LWPI WS
+       CLR  R1
+       CLR  R2
+       MOVB @>8376,R1         ; Y: 4 up, >FC down
+       MOVB @>8377,R2         ; X: 4 right, >FC left
+       S    R1,R8
+       A    R2,R9
+       MOVB @>8376,R1
+       LI   R0,>4000+256+8
+       BL   @HEXB
+       MOVB @>8377,R1
+       LI   R0,>4000+256+11
+       BL   @HEXB
+       MOVB @>8375,R6         ; >12 fire
+       MOV  R6,R1
+       LI   R0,>4000+256+14
+       BL   @HEXB
+       MOV  R10,R1
+       LI   R0,>4000+320+8
+       BL   @HEXB
+       MOV  R10,R1
+       SWPB R1
+       LI   R0,>4000+320+10
+       BL   @HEXB
+       LI   R0,>4300          ; sprite 0 at >0300
+       BL   @VDPADR
+       MOVB R8,@VDPWD
+       MOVB R9,@VDPWD
+       LI   R1,>2A00          ; '*'
+       MOVB R1,@VDPWD
+       LI   R1,>0F00          ; white
+       MOVB R1,@VDPWD
+       LI   R1,>D000
+       MOVB R1,@VDPWD
+       LI   R1,>9F00          ; quiet, unless a key or fire
+       CI   R5,>FF00
+       JEQ  NOKEY
+       LI   R1,>9200
+NOKEY  CI   R6,>1200
+       JNE  NOFIRE
+       LI   R1,>9000
+NOFIRE LI   R2,>8E00          ; 440 Hz: N = >0FE
+       MOVB R2,@SOUND
+       LI   R2,>0F00
+       MOVB R2,@SOUND
+       MOVB R1,@SOUND
+       JMP  LOOP
+
+VREG   SWPB R0                ; R0 = >8r vv: register r = vv
+       MOVB R0,@VDPWA
+       SWPB R0
+       MOVB R0,@VDPWA
+       B    *R11
+VDPADR SWPB R0
+       MOVB R0,@VDPWA
+       SWPB R0
+       MOVB R0,@VDPWA
+       B    *R11
+PRINT  MOV  R11,R12           ; R0 address | >4000, R3 a counted string
+       BL   @VDPADR
+       MOVB *R3+,R2
+       SRL  R2,8
+PLP    MOVB *R3+,@VDPWD
+       DEC  R2
+       JNE  PLP
+       B    *R12
+HEXB   MOV  R11,R12           ; R1's high byte in hex at R0
+       BL   @VDPADR
+       MOV  R1,R2
+       SRL  R2,12
+       MOVB @HEXT(R2),@VDPWD
+       MOV  R1,R2
+       SRL  R2,8
+       ANDI R2,>000F
+       MOVB @HEXT(R2),@VDPWD
+       B    *R12
+
+HEXT   TEXT '0123456789ABCDEF'
+TITLE  BYTE 16
+       TEXT 'PARROT CART TEST'
+BANKID BYTE 6
+       TEXT 'BANK '
+       BYTE >30+BANK
+LKEY   BYTE 4
+       TEXT 'KEY '
+LJOY   BYTE 4
+       TEXT 'JOY '
+LFRM   BYTE 5
+       TEXT 'FRAME'
+       EVEN

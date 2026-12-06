@@ -1,0 +1,67 @@
+TI-99/4A plugin for the Parrot Cart
+
+The plugin is built from parts under different terms, and all of them
+apply to it as a whole. Because of the first one, the plugin may be copied
+and shared, changed or not, but not sold or used to make a profit.
+
+-------------------------------------------------------------------------------
+1. The TI-99/4A's CPU and I/O cores (vendor/ds994a/)
+-------------------------------------------------------------------------------
+
+From DS99/4a (DS994a), Copyright (c) 2023-2026 Dave Bernazzani
+(wavemotion-dave), https://github.com/wavemotion-dave/DS994a, by way of
+pico-994A, https://github.com/PicoPlus-devel/pico-994A. Its terms:
+
+  "For the rest of the code: as long as there is no commercial use (i.e. no
+   profit is made), copying and distribution of this emulator, its source code
+   and associated readme files, with or without modification, are permitted in
+   any medium without royalty provided this copyright notice is used and
+   wavemotion-dave is thanked profusely.
+
+   The DS99 emulator is offered as-is, without any warranty."
+
+and in each file's header:
+
+  Copying and distribution of this emulator, its source code and associated
+  readme files, with or without modification, are permitted in any medium
+  without royalty provided this copyright notice is used and wavemotion-dave
+  is thanked profusely.
+
+  The DS994a emulator is offered as-is, without any warranty.
+
+  Bits of this code came from Clasic99 Copyright (c) Mike Brent who has
+  graciously allowed me to use it to help with the core TMS9900 emualation.
+  Please see Classic99 for the original CPU core and please adhere to the
+  copyright wishes of Mike Brent for any code that is duplicated here.
+
+Thank you profusely, Dave.
+
+vendor/ds994a/LICENSE-pico-994A is pico-994A's own LICENSE file, and
+vendor/ds994a/DS994a-README.md is DS99/4a's readme.
+
+-------------------------------------------------------------------------------
+2. The plugin's own code (src/, test/) and the Parrot Cart template, SDK and
+   libraries it is built on (THIRD-PARTY.md lists those and their licenses)
+-------------------------------------------------------------------------------
+
+MIT License
+
+Copyright (c) 2026 Parrot Cart contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
