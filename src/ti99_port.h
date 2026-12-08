@@ -6,8 +6,9 @@
 // its own platform headers. The chips the console already has are the
 // ColecoVision's own: the TMS9918A video goes through lib/tms9918 (src/ti99.c
 // mirrors it to the console), and the TMS9919 sound chip's bytes through
-// lib/ay2sn onto the console's SN76489. The peripherals this plugin leaves
-// out (speech, disk, SAMS, p-code, cassette) answer as if they weren't there.
+// lib/ay2sn onto the console's SN76489. The disk controller is src/tifdc.c.
+// The peripherals this plugin leaves out (speech, SAMS, p-code, cassette)
+// answer as if they weren't there.
 #pragma once
 #include <stdbool.h>
 #include <stddef.h>
@@ -62,17 +63,20 @@ typedef struct { u8 unused; } SN76496;
 extern SN76496 snti99;
 void sn76496W(u8 v, SN76496 *chip);
 
-// ---- left out: speech, disk, SAMS, p-code, cassette --------------------------------------
+// ---- left out: speech, SAMS, p-code, cassette (the disk is src/tifdc.c) -------------------
 // With no speech synthesizer the bus floats high, which is how programs
 // find it isn't there.
 static inline u8 SpeechDataRead(void) { return 0xFF; }
 static inline void SpeechDataWrite(u8 v) { (void)v; }
 
-static inline u8 ReadTICCRegister(u16 a) { (void)a; return 0xFF; }
-static inline void WriteTICCRegister(u16 a, u8 v) { (void)a; (void)v; }
+// The disk controller (src/tifdc.c): its registers and CRU bits. The
+// core's trap at >40E8 for a disk emulator of its own isn't needed: the
+// FD1771 under TI's DSR is emulated instead.
+u8 ReadTICCRegister(u16 a);
+void WriteTICCRegister(u16 a, u8 v);
 static inline void HandleTICCSector(void) { }
-static inline void disk_cru_write(u16 a, u8 v) { (void)a; (void)v; }
-static inline u8 disk_cru_read(u16 a) { (void)a; return 1; }
+void disk_cru_write(u16 a, u8 v);
+u8 disk_cru_read(u16 a);
 
 typedef struct { u8 *memoryPtr[16]; } SAMS_t;
 extern SAMS_t theSAMS;          // never used: MemType never marks memory MF_SAMS8 without SAMS

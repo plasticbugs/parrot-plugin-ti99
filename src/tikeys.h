@@ -37,3 +37,7 @@ void tikeys_usb(const cvkey_t *k);          // each key from cvusb_key()
 void tikeys_frame(uint8_t joy1, uint8_t fire1, uint8_t lines1, uint8_t joy2, uint8_t fire2, uint8_t lines2,
                   const gamepad_t *pad1, const gamepad_t *pad2);
 bool tikeys_alpha_lock(void);
+// Type a character as if on the keyboard: A-Z, 0-9, space, '.', ',', '/',
+// '-', '"', ':' and '\r' (ENTER). false if the queue is full.
+bool tikeys_type(char c);
+bool tikeys_busy(void);         // keys typed and not taken by the TI yet

@@ -1,7 +1,14 @@
 # What in this repository came from elsewhere
 
 The plugin's own code (`src/`, `test/bench.c`, `test/asm99.py`,
-`test/testcart.a99`) is MIT, by the Parrot Cart contributors. The plugin
+`test/testcart.a99`, `tools/tosec2rpk.py`) is MIT, by the Parrot Cart
+contributors. Its disk controller (`src/tifdc.c`) and its reader for
+ti99sim's .ctg files (`src/tictg.c`) were written for it: the first from
+how the FD1771 and TI's disk card behave, the second from the file format
+ti99sim (Marc Rousseau, GPL-2) writes. Neither has code from ti99sim,
+Classic99, pico-994A's `disk.c` or MAME. TI's disk controller ROM, like
+the console's, is TI's and isn't in the repository; the plugin changes six
+words of its copy in RAM for 360K disks. The plugin
 template it started from (its build files, `lib/`, `test/`, `tools/`,
 `docs/` and workflows) and the copy of the cart's SDK in `sdk/` are by the
 Parrot Cart contributors, under the MIT license below. These parts came

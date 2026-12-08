@@ -45,8 +45,11 @@ plugin counts the cycles from each frame's start.
   ColecoVision's own.
 - pico-994A's SN76496, from SMS Plus (GPL). The TI's sound chip is the
   console's, so its bytes go through the kit's `lib/ay2sn`.
-- The disk controller (partly Classic99's), SAMS, the p-code card, the
-  cassette and the speech synthesizer: `ti99_port.h` answers for them as
-  if they weren't there.
+- The disk controller (partly Classic99's). The plugin has its own,
+  `src/tifdc.c`, behind the calls the core makes for it
+  (`ReadTICCRegister()`, `WriteTICCRegister()` and the CRU bits at >1100,
+  declared in `ti99_port.h`). None of pico-994A's `disk.c` is used.
+- SAMS, the p-code card, the cassette and the speech synthesizer:
+  `ti99_port.h` answers for them as if they weren't there.
 - pico-994A's cartridge loader (`rpk.c`, lowzip, yxml) and its front end.
   `src/tiload.c` is the plugin's own, on the SDK's `swzip`.

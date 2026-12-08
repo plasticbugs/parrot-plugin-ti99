@@ -16,7 +16,8 @@ cmake -B build -G Ninja -DPICO_SDK_PATH=$HOME/pico-sdk && ninja -C build   # bui
 # the simulator needs the core and the kit's files (README.md, "Testing"):
 SIM="--vendor ../vendor/ds994a/*.c --include ../vendor/ds994a --src ../lib/tms9918/tms.c --src ../lib/tms9918/mirror.c --src ../lib/ay2sn/ay2sn.c --src ../sdk/firmware/revc/sdk/swzip.c"
 set -f; sim/run.sh src $SIM --headless --strict --card CARD --ms 6000 --shot /tmp/shot.png; set +f
-TI99_BIOS=/path/to/ti99_4a.zip test/run.sh ti99-nobios ti99 ti99-cart ti99-usb   # models + MAME
+TI99_BIOS=/path/to/ti99_4a.zip TI99_DISK_ROM=/path/to/ti-disk.ctg test/run.sh ti99-nobios ti99 ti99-cart ti99-usb ti99-ctg ti99-disk   # models + MAME
+python3 tools/tosec2rpk.py OUT "TOSEC/Command Modules"   # TOSEC's cartridge zips as .rpk files
 tools/armcount/build.sh ... test/bench.c ...   # the cart's speed: the command is in test/bench.c
 tools/loudness.sh src 30 "300:key=1 400:key="   # how loud: OK or FAIL next to cartridges (docs/testing.md)
 python3 tools/wavlevel.py cart.wav plugin.wav   # how loud, next to a cartridge you recorded

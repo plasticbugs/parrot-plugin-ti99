@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include "swzip.h"
+#include "tictg.h"
 
 uint8_t ti_cart_sram[TI_CART_SRAM] __attribute__((aligned(4)));
 
@@ -19,7 +20,7 @@ static uint8_t sec[512];
 // ---- files -----------------------------------------------------------------------------
 // A file's first max bytes into dst, through a sector buffer (dst may be the
 // PSRAM). false on a read error.
-static bool read_file(fs_t *fs, const fs_file_t *f, uint8_t *dst, uint32_t max, const tiload_mem_t *m) {
+bool tiload_read_file(fs_t *fs, const fs_file_t *f, uint8_t *dst, uint32_t max, const tiload_mem_t *m) {
     if (fs_open(fs, f) != FS_OK) return false;
     const uint32_t n = f->size < max ? (uint32_t)f->size : max;
     for (uint32_t k = 0; k * 512 < n; k++) {
@@ -141,14 +142,14 @@ static bool bios_from_zip(const uint8_t *zip, uint32_t n, const tiload_mem_t *m)
 // 994aROM.bin at rom; 994aGROM.bin beside it
 static bool bios_from_bins(fs_t *fs, const char *rom_path, const tiload_mem_t *m) {
     fs_file_t f;
-    if (!find(fs, rom_path, &f) || f.size != 0x2000 || !read_file(fs, &f, m->scratch, 0x2000, m)) return false;
+    if (!find(fs, rom_path, &f) || f.size != 0x2000 || !tiload_read_file(fs, &f, m->scratch, 0x2000, m)) return false;
     place_rom8k(m->scratch);
     char path[260];
     snprintf(path, sizeof path, "%s", rom_path);
     char *slash = strrchr(path, '/');
     snprintf(slash ? slash + 1 : path, sizeof path - (size_t)(slash ? slash + 1 - path : 0), "994aGROM.bin");
     if (!find(fs, path, &f) || (f.size != 0x6000 && f.size != 0x4800)) return false;
-    if (!read_file(fs, &f, m->scratch, 0x6000, m)) return false;
+    if (!tiload_read_file(fs, &f, m->scratch, 0x6000, m)) return false;
     place_grom(m->scratch, (uint32_t)f.size);
     return bios_ok();
 }
@@ -156,7 +157,7 @@ static bool bios_from_bins(fs_t *fs, const char *rom_path, const tiload_mem_t *m
 bool tiload_bios_zip(const uint8_t *zip, uint32_t n, const tiload_mem_t *m) { return bios_from_zip(zip, n, m); }
 
 static bool bios_from_zip_file(fs_t *fs, const fs_file_t *f, const tiload_mem_t *m) {
-    if (f->size > m->scratch_max || !read_file(fs, f, m->scratch, m->scratch_max, m)) return false;
+    if (f->size > m->scratch_max || !tiload_read_file(fs, f, m->scratch, m->scratch_max, m)) return false;
     return bios_from_zip(m->scratch, (uint32_t)f->size, m);
 }
 
@@ -184,9 +185,7 @@ static uint32_t pow2_banks(uint32_t bytes) {
     return size;
 }
 
-// The cartridge's ROM buffer for `bytes`: SRAM while it fits, the PSRAM if
-// not. Filled with 0xFF.
-static uint8_t *cart_buffer(ti_cart_t *c, uint32_t bytes, const tiload_mem_t *m) {
+uint8_t *tiload_cart_buffer(ti_cart_t *c, uint32_t bytes, const tiload_mem_t *m) {
     const uint32_t size = pow2_banks(bytes);
     uint8_t *p = size <= TI_CART_SRAM ? ti_cart_sram : size <= m->big_max ? m->big : NULL;
     if (!p) return NULL;
@@ -309,7 +308,7 @@ static bool load_rpk(const uint8_t *zip, uint32_t n, const tiload_mem_t *m, ti_c
         // paged12k (Extended BASIC's real ROMs): 4K fixed at >6000 and two
         // 4K banks at >7000, as two 8K banks with the fixed 4K in each
         uint8_t *rom2 = m->big;     // (the PSRAM: the cart is in SRAM)
-        uint8_t *p = cart_buffer(c, 0x4000, m);
+        uint8_t *p = tiload_cart_buffer(c, 0x4000, m);
         if (!p || r1.usize > 0x1000 || r2.usize > 0x2000) goto bad;
         if (!swzip_read(&r1, p) || !swzip_read(&r2, rom2)) goto bad;
         memcpy(p + 0x2000, p, 0x1000);
@@ -320,13 +319,13 @@ static bool load_rpk(const uint8_t *zip, uint32_t n, const tiload_mem_t *m, ti_c
     }
     if (has2) {
         // paged, paged16k: 8K at >6000 and a second 8K bank, by writes to >6000 and >6002
-        uint8_t *p = cart_buffer(c, 0x4000, m);
+        uint8_t *p = tiload_cart_buffer(c, 0x4000, m);
         if (!p || r1.usize > 0x2000 || r2.usize > 0x2000) goto bad;
         if (!swzip_read(&r1, p) || !swzip_read(&r2, p + 0x2000)) goto bad;
         c->banks = TI_BANKS_PLAIN;
         return true;
     }
-    uint8_t *p = cart_buffer(c, r1.usize, m);
+    uint8_t *p = tiload_cart_buffer(c, r1.usize, m);
     if (!p) {
         snprintf(err, 40, "CART TOO BIG (%luK)", (unsigned long)(r1.usize >> 10));
         return false;
@@ -364,7 +363,7 @@ static bool load_part(fs_t *fs, const char *path, char part, uint8_t *dst, uint3
     part_path(p, sizeof p, path, part);
     *got = 0;
     if (!find(fs, p, &f) || !f.size) return false;
-    if (!read_file(fs, &f, dst, max, m)) return false;
+    if (!tiload_read_file(fs, &f, dst, max, m)) return false;
     *got = f.size < max ? (uint32_t)f.size : max;
     return true;
 }
@@ -384,7 +383,7 @@ static bool load_bin(fs_t *fs, const char *path, const fs_file_t *f, const tiloa
         const uint32_t csize = part_size(fs, path, 'C'), dsize = part_size(fs, path, 'D');
         if (csize) {
             const uint32_t total = dsize ? (csize > 0x2000 ? csize : 0x2000) + 0x2000 : csize;
-            uint8_t *p = cart_buffer(c, total, m);
+            uint8_t *p = tiload_cart_buffer(c, total, m);
             if (!p) {
                 snprintf(err, 40, "CART TOO BIG (%luK)", (unsigned long)(total >> 10));
                 return false;
@@ -398,12 +397,12 @@ static bool load_bin(fs_t *fs, const char *path, const fs_file_t *f, const tiloa
         return true;
     }
     // one file of banks: 8 as they are, 9 and 3 inverted; another name, as 8
-    uint8_t *p = cart_buffer(c, (uint32_t)f->size, m);
+    uint8_t *p = tiload_cart_buffer(c, (uint32_t)f->size, m);
     if (!p) {
         snprintf(err, 40, "CART TOO BIG (%luK)", (unsigned long)(f->size >> 10));
         return false;
     }
-    if (!read_file(fs, f, p, c->size, m)) goto bad;
+    if (!tiload_read_file(fs, f, p, c->size, m)) goto bad;
     c->banks = TI_BANKS_PLAIN;
     if (letter == '9' || letter == '3') {
         c->banks = TI_BANKS_INVERTED;
@@ -421,16 +420,73 @@ bad:
 
 bool tiload_cart(fs_t *fs, const char *path, const fs_file_t *f, const tiload_mem_t *m, ti_cart_t *c, char err[40]) {
     memset(c, 0, sizeof *c);
+    if (ends_with(path, ".ctg")) {
+        if (f->size > m->scratch_max || !tiload_read_file(fs, f, m->scratch, m->scratch_max, m)) {
+            snprintf(err, 40, "THE .CTG DIDN'T READ");
+            return false;
+        }
+        return tictg_cart(m->scratch, (uint32_t)f->size, m, c, err);
+    }
     if (ends_with(path, ".rpk")) {
         if (f->size > m->scratch_max) {
             snprintf(err, 40, "CART TOO BIG (%luK)", (unsigned long)(f->size >> 10));
             return false;
         }
-        if (!read_file(fs, f, m->scratch, m->scratch_max, m)) {
+        if (!tiload_read_file(fs, f, m->scratch, m->scratch_max, m)) {
             snprintf(err, 40, "THE .RPK DIDN'T READ");
             return false;
         }
         return load_rpk(m->scratch, (uint32_t)f->size, m, c, err);
     }
     return load_bin(fs, path, f, m, c, err);
+}
+
+// ---- the disk controller's ROM -----------------------------------------------------------
+// TI's DSR, by its CRC: MAME's (fdc_dsr.u26 then .u27), and the 8K most
+// other emulators have, which differs only at >5FF0->5FFF, where the
+// FD1771's registers hide the ROM.
+static bool dsr_ok(const uint8_t *dsr) {
+    const uint32_t crc = cvl_crc(dsr, 0x2000);
+    return crc == 0xDE1F2E25u || crc == 0x8F7DF93Fu;
+}
+
+static bool dsr_from_zip(const uint8_t *zip, uint32_t n, uint8_t *dsr) {
+    swzip_entry_t e;
+    int got = 0;
+    char name[64];
+    for (int i = 0; swzip_entry(zip, n, i, &e) && tiload_zip_name(zip, n, i, name, sizeof name); i++) {
+        const char *base = strrchr(name, '/');
+        base = base ? base + 1 : name;
+        int half = -1;
+        if (e.usize == 0x1000 && (e.crc == 0x693C6B6Eu || strcasecmp(base, "fdc_dsr.u26") == 0)) half = 0;
+        if (e.usize == 0x1000 && (e.crc == 0x2C921087u || strcasecmp(base, "fdc_dsr.u27") == 0)) half = 1;
+        if (e.usize == 0x2000 && (e.crc == 0xDE1F2E25u || e.crc == 0x8F7DF93Fu)) {
+            if (swzip_read(&e, dsr)) return true;
+            continue;
+        }
+        if (half >= 0 && swzip_read(&e, dsr + half * 0x1000)) got |= 1 << half;
+    }
+    return got == 3;
+}
+
+int tiload_disk_rom(fs_t *fs, const tiload_mem_t *m, uint8_t *dsr) {
+    static const char *const dirs[] = {"/BIOS/", "/TI99/"};
+    static const char *const names[] = {"ti-disk.ctg", "ti99_fdc.zip", "994aDISK.bin", "disk.bin"};
+    bool seen = false;
+    for (unsigned k = 0; k < sizeof names / sizeof names[0]; k++)
+        for (unsigned d = 0; d < sizeof dirs / sizeof dirs[0]; d++) {
+            char path[32];
+            fs_file_t f;
+            snprintf(path, sizeof path, "%s%s", dirs[d], names[k]);
+            if (!find(fs, path, &f) || !f.size || f.size > 0x10000) continue;
+            seen = true;
+            if (!tiload_read_file(fs, &f, m->scratch, (uint32_t)f.size, m)) continue;
+            const uint32_t n = (uint32_t)f.size;
+            bool got;
+            if (k == 0) got = tictg_dsr(m->scratch, n, m, dsr);
+            else if (k == 1) got = dsr_from_zip(m->scratch, n, dsr);
+            else got = n == 0x2000 && (memcpy(dsr, m->scratch, 0x2000), true);
+            if (got && dsr_ok(dsr)) return 1;
+        }
+    return seen ? -1 : 0;
 }

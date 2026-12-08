@@ -354,6 +354,149 @@ if wanted ti99-usb; then
             run ti99-usb "$kit/src" "$@" 'usb: the port is a host' 'note "TI99 BASIC 60/60' 'back to the menu'
     fi
 fi
+# ti99sim's .ctg: the test cartridge's two banks packed both ways ti99sim
+# packs them (version 1 by runs, version 2 by LZW), each opened from the menu
+if wanted ti99-ctg; then
+    if ti_bios_ok ti99-ctg; then
+        python3 -I "$kit/test/asm99.py" "$kit/test/testcart.a99" "$out/b0.bin" BANK=0 >/dev/null &&
+        python3 -I "$kit/test/asm99.py" "$kit/test/testcart.a99" "$out/b1.bin" BANK=1 >/dev/null &&
+        python3 -I - "$out" <<'PY' || status=1
+import sys
+out = sys.argv[1]
+
+def lzw(data):
+    # GIF/compress LZW as ti99sim writes it: high bit first, 9 to 15 bits,
+    # 256 clears, 257 ends, 258 the first free code
+    nbits, mask, acc, nacc, buf = 9, 511, 0, 0, bytearray()
+    def put(c):
+        nonlocal acc, nacc
+        acc = (acc << nbits) | c
+        nacc += nbits
+        while nacc >= 8:
+            nacc -= 8
+            buf.append((acc >> nacc) & 255)
+        acc &= (1 << nacc) - 1
+    table, free = {}, 258
+    put(256)
+    w = data[0]
+    for k in data[1:]:
+        if (w, k) in table:
+            w = table[(w, k)]
+            continue
+        put(w)
+        table[(w, k)] = free
+        free += 1
+        if free - 1 > mask and nbits < 15:
+            nbits, mask = nbits + 1, mask << 1 | 1
+        w = k
+    put(w)
+    if free > mask and nbits < 15:      # (the reader adds an entry before the end code)
+        nbits, mask = nbits + 1, mask << 1 | 1
+    put(257)
+    if nacc:
+        buf.append((acc << (8 - nacc)) & 255)
+    return bytes(buf)
+
+banks = [open(out + "/b0.bin", "rb").read(), open(out + "/b1.bin", "rb").read()]
+for name, version in (("TESTV1", 0x10), ("TESTV2", 0x20)):
+    f = bytearray(("TI-99/4A Module - " + name + "\n\x1a").encode().ljust(80, b"\0"))
+    f += bytes([version, 0, 0])                 # the version, CRU 0: a cartridge
+    for region, half in ((6, 0), (7, 0x1000)):  # >6000 and >7000, two banks each
+        f += bytes([region, 2])                 # 2 banks (version 2 counts in powers: 2^(2-1))
+        for b in banks:
+            part = b[half:half + 0x1000].ljust(0x1000, b"\0")
+            f.append(2)                         # ROM
+            if version == 0x10:
+                f += (0x1000).to_bytes(2, "little") + part      # one run of 4K as it is
+            else:
+                z = lzw(part)
+                f += len(z).to_bytes(2, "big") + z
+    open(out + "/" + name + ".ctg", "wb").write(f)
+PY
+        card "MS-DOS FAT32:MBRSPUD:tictg" "$TI99_BIOS=/BIOS/ti99_4a.zip" "$out/TESTV1.ctg=/TI99/TESTV1.ctg" \
+            "$out/TESTV2.ctg=/TI99/TESTV2.ctg"
+        script="2000:key=1 2200:key= 4000:key=2 4200:key= 5000:joy=right+up+fire"
+        PC_CARD=$out/card-tictg.cdr PC_NEED0=/BIOS/ti99_4a.zip PC_OPEN=/TI99/TESTV1.ctg PC_END=5600 PC_SCRIPT=$script \
+            run ti99-ctg-v1 "$kit/src" "$@" 'note "TI99 TESTV1 60/60' 'psg 8E 0F 90' 'back to the menu'
+        PC_CARD=$out/card-tictg.cdr PC_NEED0=/BIOS/ti99_4a.zip PC_OPEN=/TI99/TESTV2.ctg PC_END=5600 PC_SCRIPT=$script \
+            run ti99-ctg-v2 "$kit/src" "$@" 'note "TI99 TESTV2 60/60' 'psg 8E 0F 90' 'back to the menu'
+    fi
+fi
+# Disks: TI's disk controller ROM from TI99_DISK_ROM (ti99sim's ti-disk.ctg
+# or MAME's ti99_fdc.zip), a blank disk opened from the menu, and in TI
+# BASIC a program typed, saved to DSK1, cleared, loaded back and run. The
+# disk on the card must have it afterwards. Without the ROM, the disk must
+# say so on the TV.
+ti_type() {     # ti_type MS TEXT: a USB keyboard's keys for TEXT, from MS on (\n: Enter)
+    python3 -I - "$1" "$2" <<'PY'
+import sys
+t, out = int(sys.argv[1]), []
+shifted = {'"': 0x34, '#': 0x20, '$': 0x21, '+': 0x2E}
+plain = {' ': 0x2C, '\n': 0x28, '.': 0x37, ',': 0x36, '=': 0x2E}
+for ch in sys.argv[2].replace('\\n', '\n'):
+    c = ch.lower()
+    if 'a' <= c <= 'z': u, sh = 0x04 + ord(c) - 97, False
+    elif '1' <= c <= '9': u, sh = 0x1E + ord(c) - 49, False
+    elif c == '0': u, sh = 0x27, False
+    elif ch in shifted: u, sh = shifted[ch], True
+    else: u, sh = plain[ch], False
+    if sh: out += ['%d:mods=02' % t, '%d:keydown=%02X' % (t + 20, u), '%d:keyup=%02X' % (t + 60, u), '%d:mods=0' % (t + 80)]
+    else: out += ['%d:keydown=%02X' % (t, u), '%d:keyup=%02X' % (t + 60, u)]
+    t += 900 if ch == '\n' else 150
+print(' '.join(out))
+PY
+}
+if wanted ti99-disk; then
+    if ti_bios_ok ti99-disk; then
+        # a formatted, empty disk: 360 sectors, the volume's sectors 0 and 1 in use
+        python3 -I - "$out/Work_1.dsk" <<'PY' || status=1
+import sys
+v = bytearray(256)
+v[0:10] = b"WORK      "
+v[10:12] = (360).to_bytes(2, "big")
+v[12], v[13:16], v[16], v[17], v[18], v[19] = 9, b"DSK", 0x20, 40, 1, 1
+v[0x38] = 3                                     # the bitmap: sectors 0 and 1
+v[0x38 + 45:0x38 + 200] = b"\xff" * 155         # past the disk's end
+open(sys.argv[1], "wb").write(bytes(v) + bytes(256) + b"\xe5" * (256 * 358))
+PY
+        card "MS-DOS FAT32:MBRSPUD:tinorom" "$TI99_BIOS=/BIOS/ti99_4a.zip" "$out/Work_1.dsk=/TI99/Work_1.dsk"
+        PC_CARD=$out/card-tinorom.cdr PC_NEED0=/BIOS/ti99_4a.zip PC_OPEN=/TI99/Work_1.dsk PC_END=2000 \
+            run ti99-disk-norom "$kit/src" "$@" 'note "TI99: NEED /BIOS/TI-DISK.CTG"' 'back to the menu'
+        if [ -n "${TI99_DISK_ROM:-}" ] && [ -f "$TI99_DISK_ROM" ]; then
+            rom=/BIOS/$(basename "$TI99_DISK_ROM")
+            card "MS-DOS FAT32:MBRSPUD:tidisk" "$TI99_BIOS=/BIOS/ti99_4a.zip" "$TI99_DISK_ROM=$rom" "$out/Work_1.dsk=/TI99/Work_1.dsk"
+            keys="$(ti_type 5500 '10 PRINT "HELLO DISK"\nSAVE DSK1.HELLO\n') $(ti_type 14000 'NEW\nOLD DSK1.HELLO\n') $(ti_type 20000 'RUN\n')"
+            PC_CARD=$out/card-tidisk.cdr PC_NEED0=/BIOS/ti99_4a.zip PC_OPEN=/TI99/Work_1.dsk PC_END=24000 \
+                PC_SCRIPT="2000:key=1 2200:key= 3300:key=1 3500:key= $keys 23900:snap=disk" \
+                run ti99-disk "$kit/src" "$@" 'note "TI99 BASIC 60/60' '!note "TI99:' 'back to the menu'
+            # the disk on the card: HELLO in its directory, a program with the line in it
+            fsck_card tidisk "MS-DOS FAT32" quiet || status=1
+            mnt=$out/mnt-tidisk
+            mkdir -p "$mnt"
+            if [ $have_hdiutil = 1 ]; then
+                hdiutil attach -quiet -readonly -nobrowse -mountpoint "$mnt" "$out/card-tidisk.cdr"
+                dsk=$mnt/TI99/Work_1.dsk
+            else
+                dsk=$out/Work_1-back.dsk
+                MTOOLS_SKIP_CHECK=1 mcopy -n -i "$out/card-tidisk.cdr@@$(part_offset "$out/card-tidisk.cdr")" "::/TI99/Work_1.dsk" "$dsk" 2>/dev/null || true
+            fi
+            got=$(python3 -I - "$dsk" <<'PY' 2>&1
+import sys
+d = open(sys.argv[1], "rb").read()
+s = d[256] << 8 | d[257]                        # the first file's header sector
+h = d[s * 256:s * 256 + 256]
+first = h[28] | (h[29] & 15) << 8               # its first data sector
+print(len(d), h[:10].decode().strip(), "PROGRAM" if h[12] & 1 else "?", b"HELLO DISK" in d[first * 256:first * 256 + 256])
+PY
+) || true
+            [ $have_hdiutil = 0 ] || detach "$mnt"
+            if [ "$got" = "92160 HELLO PROGRAM True" ]; then echo "  the disk on the card: HELLO saved, the same size, fsck clean"
+            else echo "  FAIL: the disk on the card: $got"; status=1; fi
+        else
+            echo "  (ti99-disk skipped: no TI99_DISK_ROM, TI's disk controller ROM as ti-disk.ctg or ti99_fdc.zip)"
+        fi
+    fi
+fi
 set --
 # ---- the examples ----
 # (left out with examples/: tools/new-plugin.py --examples keeps them)

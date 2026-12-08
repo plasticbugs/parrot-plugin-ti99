@@ -9,8 +9,9 @@
 // CRCs), or the two files other TI emulators use, 994aROM.bin (8K) and
 // 994aGROM.bin (24K), in the same folder.
 //
-// A cartridge: a .rpk (MAME's Rom PacK: a zip with layout.xml), or a .bin
-// set named the usual way, by the letter before .bin:
+// A cartridge: a .rpk (MAME's Rom PacK: a zip with layout.xml), a .ctg
+// (ti99sim's, src/tictg.c), or a .bin set named the usual way, by the
+// letter before .bin:
 //   C  ROM at >6000 (over 8K: banks)     D  its second 8K bank
 //   G  GROM at >6000, up to 40K          8  a ROM of banks
 //   9  a ROM of banks, inverted          3  the same as 9
@@ -32,6 +33,7 @@ typedef struct {
     uint8_t *big;
     uint32_t big_max;
     uint8_t *super_ram;         // 32K for a Super Space cart's RAM
+    uint8_t *work;              // 72K to unpack a .ctg in
     void (*alive)(void);        // called between sectors: the frame kernel's task
 } tiload_mem_t;
 
@@ -53,6 +55,20 @@ bool tiload_bios_zip(const uint8_t *zip, uint32_t n, const tiload_mem_t *m);
 // name for the note (from layout.xml's listname, or the file).
 bool tiload_cart(fs_t *fs, const char *path, const fs_file_t *f, const tiload_mem_t *m, ti_cart_t *c,
                  char err[40]);
+
+// The disk controller's ROM, TI's 8K DSR, into dsr: /BIOS/ti-disk.ctg
+// (ti99sim's), MAME's ti99_fdc.zip, or 994aDISK.bin or disk.bin, in /BIOS
+// or /TI99, checked by its CRC. 1: there; 0: none of them on the card;
+// -1: one there that isn't TI's DSR.
+int tiload_disk_rom(fs_t *fs, const tiload_mem_t *m, uint8_t *dsr);
+
+// The cartridge's ROM buffer for `bytes` (a power of two of 8K banks):
+// ti_cart_sram while it fits, m->big if not, filled with 0xFF; NULL if
+// it's too big. Sets c->rom and c->size.
+uint8_t *tiload_cart_buffer(ti_cart_t *c, uint32_t bytes, const tiload_mem_t *m);
+
+// A file's first max bytes into dst (the PSRAM too); false on a read error
+bool tiload_read_file(fs_t *fs, const fs_file_t *f, uint8_t *dst, uint32_t max, const tiload_mem_t *m);
 
 // an entry's name in a zip (zip[0..n), entry i, as swzip_entry() counts
 // them), into name[max]: false past the last

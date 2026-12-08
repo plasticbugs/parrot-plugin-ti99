@@ -125,6 +125,31 @@ void tikeys_usb(const cvkey_t *k) {
     queue[(q_head + q_len++) % QUEUE] = (typed_t){k->usage, c, true};
 }
 
+bool tikeys_type(char ch) {
+    combo_t c;
+    if (ch >= 'A' && ch <= 'Z') c = plain((uint8_t)(TMS_KEY_A + (ch - 'A')));
+    else if (ch >= '1' && ch <= '9') c = plain((uint8_t)(TMS_KEY_1 + (ch - '1')));
+    else {
+        switch (ch) {
+        case '0': c = plain(TMS_KEY_0); break;
+        case ' ': c = plain(TMS_KEY_SPACE); break;
+        case '\r': c = plain(TMS_KEY_ENTER); break;
+        case '.': c = plain(TMS_KEY_PERIOD); break;
+        case ',': c = plain(TMS_KEY_COMMA); break;
+        case '/': c = plain(TMS_KEY_SLASH); break;
+        case '-': c = with(TMS_KEY_SLASH, M_SHIFT); break;
+        case ':': c = with(TMS_KEY_SEMI, M_SHIFT); break;
+        case '"': c = with(TMS_KEY_P, M_FCTN); break;
+        default: return true;           // nothing to type
+        }
+    }
+    if (q_len == QUEUE) return false;
+    queue[(q_head + q_len++) % QUEUE] = (typed_t){0, with(c.key, c.mods), false};
+    return true;
+}
+
+bool tikeys_busy(void) { return q_len || phase != K_IDLE; }
+
 // the typed keys, a frame on: true while one is in the matrix
 static bool typing(void) {
     const uint8_t sweeps = tms9901.KeySweeps;

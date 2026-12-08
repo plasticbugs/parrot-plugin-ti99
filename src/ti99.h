@@ -58,3 +58,4 @@ void ti_key(int tms_key);               // a TMS_KEY_* held this frame
 void ti_alpha_lock(bool down);
 
 uint32_t ti_cycles(void);               // the CPU's cycles so far
+extern bool ti_muted;                   // the lists' sound off (the disk menu, while the TI waits)

@@ -17,7 +17,8 @@ set(BUILD_EPOCH 1796515200)
 set(CMAKE_C_COMPILER_LAUNCHER ${CMAKE_COMMAND} -E env SOURCE_DATE_EPOCH=${BUILD_EPOCH})
 set(CMAKE_CXX_COMPILER_LAUNCHER ${CMAKE_COMMAND} -E env SOURCE_DATE_EPOCH=${BUILD_EPOCH})
 
-add_executable(ti_99_4a src/main.c src/ti99.c src/tikeys.c src/tiload.c)
+add_executable(ti_99_4a src/main.c src/ti99.c src/tikeys.c src/tiload.c src/tictg.c src/tifdc.c src/tidisk.c
+               src/tiauto.c src/timenu.c)
 
 # The TI-99/4A's CPU and its I/O chip: DS994a's (vendor/ds994a/VENDORED.md).
 # Its video and sound chips are the kit's: lib/tms9918 mirrors the TI's
@@ -32,7 +33,10 @@ target_include_directories(ti_99_4a PRIVATE src vendor/ds994a)
 # loader small
 set_source_files_properties(${TI_CORE} PROPERTIES COMPILE_OPTIONS "-O3;-fno-data-sections;-w")
 set_source_files_properties(${TI_LIBS} src/ti99.c PROPERTIES COMPILE_OPTIONS "-O3;-fno-data-sections")
-set_source_files_properties(src/tiload.c ${PARROTCART_SDK}/sdk/swzip.c PROPERTIES COMPILE_OPTIONS "-Os")
+# the loader, the disks and their menu small; the disk controller is called
+# only while the TI uses a disk
+set_source_files_properties(src/tiload.c src/tictg.c src/tifdc.c src/tidisk.c src/tiauto.c src/timenu.c src/main.c
+                            ${PARROTCART_SDK}/sdk/swzip.c PROPERTIES COMPILE_OPTIONS "-Os")
 parrotcart_frames(ti_99_4a CONTROLLER2)   # a whole picture every TV frame: the frame kernel,
                                   # reading the console's controller 2 too (cvf_input2)
 
@@ -48,7 +52,7 @@ cvcart_features(ti_99_4a PADS KEYBOARD PSRAM CARD)
 
 # The plugin (docs/plugin-rules.md): the ID is yours for good; the version
 # is the release's tag without its v.
-cvcart_plugin(ti_99_4a ID parrotcart.ti99 NAME "TI-99/4A" VERSION 0.1.0 BY "Parrot Cart"
+cvcart_plugin(ti_99_4a ID parrotcart.ti99 NAME "TI-99/4A" VERSION 0.2.0 BY "Parrot Cart"
               ICON src/icon.txt README CART-README.md FILE TI99.CVP
-              HOME /TI99 OPENS .rpk .bin FILE_ICON src/file_icon.txt
+              HOME /TI99 OPENS .rpk .bin .ctg .dsk FILE_ICON src/file_icon.txt
               USES standalone NEEDS /BIOS/ti99_4a.zip)

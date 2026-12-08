@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "ay2sn/ay2sn.h"
+#include "tifdc.h"
 #include "ti99_port.h"
 #include "tms9900.h"
 #include "tms9901.h"
@@ -21,6 +22,7 @@ mirror_t ti_mirror;
 struct Config_t myConfig;
 SN76496 snti99;
 SAMS_t theSAMS;
+bool ti_muted;
 
 static ay2sn_sn_t sn;           // the TI's sound chip as the program wrote it
 static ay2sn_t snd;             // the console's, as the lists leave it
@@ -78,6 +80,7 @@ void ti_power_on(void) {
     MAX_CART_SIZE = 0;
     MemSuperCartRAM = NULL;
     TMS9900_Reset();            // the memory map, memory as at power on (all 0xFF where nothing is), the 9901
+    tifdc_reset();              // the disk controller, if there's one, with its DSR off
     tms_reset(&ti_vdp);
     ti_vdp.beam = beam;
     mirror_reset(&ti_mirror);
@@ -153,6 +156,7 @@ void ti_frame(void) {
     // the beam working out each line's sprites as the CPU gets there
     tms_vblank(&ti_vdp);
     vdp_int();
+    tifdc_frame();
     for (int line = 0; line < TI_LINES; line++) {
         if (tms9900.accurateEmuFlags) TMS9900_RunAccurate();
         else TMS9900_Run();
@@ -163,6 +167,10 @@ size_t ti_list(uint8_t *list) {
     ay2sn_voice_t v[3];
     ay2sn_noise_t noise;
     ay2sn_sn_in(&sn, v, &noise);
+    if (ti_muted) {
+        for (int i = 0; i < 3; i++) v[i].att = 15;
+        noise.att = 15;
+    }
     const ay2sn_in_t in = {NULL, 0, v, 3, &noise};
     uint8_t psg[AY2SN_OUT_MAX];
     const int n = ay2sn_frame(&snd, &in, psg);

@@ -10,24 +10,34 @@
 // BENCH_BASIC: past the title screen into TI BASIC, then a program that
 // prints and scrolls without end (10 PRINT "HELLO, WORLD"; / 20 GOTO 10)
 // is typed and run. Without it: the cartridge, picked from the TI's menu.
+// BENCH_DISK: TI BASIC, with TI's disk DSR (8K, --load bench_dsr=) and a
+// 90K disk in the PSRAM (--load 0x11700000=), and OLD DSK1.CHECKBOOK
+// typed: the DSR reading the disk (Checkbook Manager's disk has it).
 //
-//   tools/armcount/build.sh /tmp/ti.elf test/bench.c src/tiload.c src/tikeys.c \
+//   tools/armcount/build.sh /tmp/ti.elf test/bench.c src/tiload.c src/tictg.c src/tifdc.c src/tikeys.c \
 //       sdk/firmware/revc/sdk/swzip.c --hot src/ti99.c vendor/ds994a/tms9900.c \
 //       vendor/ds994a/tms9901.c lib/tms9918/tms.c lib/tms9918/mirror.c lib/ay2sn/ay2sn.c \
-//       -- -Isrc -Ivendor/ds994a -DBENCH_BASIC
+//       -- -Isrc -Ivendor/ds994a -DCVUSB_PADS=1 -DCVUSB_KEYBOARD=1 -DBENCH_BASIC
 //   ~/armcount-venv/bin/python3 tools/armcount/armcount.py /tmp/ti.elf --from 900 --lists 1200 \
 //       --load bench_data=ti99_4a.zip
+// and for the disk, -DBENCH_DISK, then:
+//   ... armcount.py /tmp/ti.elf --from 500 --lists 1500 --load bench_data=ti99_4a.zip \
+//       --load bench_dsr=dsr.bin --load 0x11700000=checkbook.dsk
 #include <stdint.h>
 #include <string.h>
 
 #include "benchclock.h"
 #include "cvpsram.h"
 #include "ti99.h"
+#include "tifdc.h"
 #include "tikeys.h"
 #include "tiload.h"
 
 uint8_t bench_data[32 * 1024];
 uint8_t bench_cart[16 * 1024] = {0};
+#ifdef BENCH_DISK
+uint8_t bench_dsr[8 * 1024];
+#endif
 
 uint32_t cvusb_pad_dirs(const gamepad_t *p) { (void)p; return 0; }
 
@@ -48,6 +58,7 @@ static void type(uint16_t at, const char *s) {
         else if (*s == ' ') u = 0x2C;
         else if (*s == '\n') u = 0x28;
         else if (*s == ';') u = 0x33;
+        else if (*s == '.') u = 0x37;
         if (u && nscript < 64) script[nscript++] = (press_t){at, u};
     }
 }
@@ -91,13 +102,30 @@ void __attribute__((noinline)) bench_mark(void) { __asm volatile("" ::: "memory"
 
 int main(void) {
     bench_load(bench_data, sizeof bench_data);
+#ifdef BENCH_DISK
+#ifdef BENCH_HOST
+    // (here: BENCH_DSR=dsr.bin BENCH_DISK=checkbook.dsk)
+    FILE *f = fopen(getenv("BENCH_DSR"), "rb");
+    if (!f || fread(bench_dsr, 1, sizeof bench_dsr, f) != sizeof bench_dsr) return 1;
+    fclose(f);
+    f = fopen(getenv("BENCH_DISK"), "rb");
+    if (!f || fread(CVPSRAM_CACHED + 0x700000, 1, 360 * 256, f) != 360 * 256) return 1;
+    fclose(f);
+#endif
+    tifdc_set_rom(bench_dsr);
+    tifdc_drive[0].image = CVPSRAM_CACHED + 0x700000;
+    tifdc_drive[0].sectors = 360;
+#endif
     ti_power_on();
     tikeys_reset();
     static const tiload_mem_t mem = {CVPSRAM_CACHED, 0x200000, CVPSRAM_CACHED + 0x200000, 0x400000,
                                      CVPSRAM_CACHED + 0x600000, NULL};
     if (!tiload_bios_zip(bench_data, sizeof bench_data, &mem)) return 1;
     type(120, " ");
-#ifdef BENCH_BASIC
+#if defined(BENCH_DISK)
+    type(240, "1");
+    type(420, "OLD DSK1.CHECKBOOK\n");
+#elif defined(BENCH_BASIC)
     type(240, "1");
     type(420, "10 PRINT HELLO;\n20 GOTO 10\nRUN\n");
 #else
