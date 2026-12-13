@@ -11,6 +11,7 @@
 #include "ti99.h"
 #include "tikeys.h"
 #include "tms9901.h"
+#include "strcase.h"
 
 // ---- the name's tags -------------------------------------------------------------------
 // A tag's text after its start word ("[req. PHM 3055 option 3]"): a copy

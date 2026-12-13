@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "tifdc.h"
+#include "strcase.h"
 
 static fs_t *fs;
 static tidisk_mem_t mem;

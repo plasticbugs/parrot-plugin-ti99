@@ -12,6 +12,7 @@
 
 #include "swzip.h"
 #include "tictg.h"
+#include "strcase.h"
 
 uint8_t ti_cart_sram[TI_CART_SRAM] __attribute__((aligned(4)));
 
