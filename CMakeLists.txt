@@ -52,7 +52,7 @@ cvcart_features(ti_99_4a PADS KEYBOARD PSRAM CARD)
 
 # The plugin (docs/plugin-rules.md): the ID is yours for good; the version
 # is the release's tag without its v.
-cvcart_plugin(ti_99_4a ID parrotcart.ti99 NAME "TI-99/4A" VERSION 0.2.0 BY "Parrot Cart"
+cvcart_plugin(ti_99_4a ID parrotcart.ti99 NAME "TI-99/4A" VERSION 0.2.1 BY "Parrot Cart"
               ICON src/icon.txt README CART-README.md FILE TI99.CVP
               HOME /TI99 OPENS .rpk .bin .ctg .dsk FILE_ICON src/file_icon.txt
               USES standalone NEEDS /BIOS/ti99_4a.zip)
